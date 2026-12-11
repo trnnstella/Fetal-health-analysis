@@ -61,9 +61,9 @@ def load_record(name, data_dir=DATA_DIR, trim_second_stage=False):
     hdr = read_header(data_dir / f"{name}.hea")
     fhr, uc = read_signals(data_dir / f"{name}.dat", hdr)
     if trim_second_stage:
-        pos = int(hdr["params"].get("Pos_IIst", -1))
-        if pos != -1:
-            fhr, uc = fhr[:pos], uc[:pos]
+        pos = hdr["params"].get("Pos_IIst", np.nan)
+        if not np.isnan(pos) and int(pos) != -1:
+            fhr, uc = fhr[:int(pos)], uc[:int(pos)]
     return fhr, uc, hdr["params"], hdr["fs"]
 
 
@@ -72,14 +72,21 @@ def runs(mask, fs):
     starts, ends = np.where(d == 1)[0], np.where(d == -1)[0]
     return starts, (ends - starts) / fs
 
+def fill_short_gaps(x, max_gap):
+    s = pd.Series(x)
+    isna = s.isna()
+    gap_id = (isna != isna.shift()).cumsum()
+    gap_len = isna.groupby(gap_id).transform("sum")
+    filled = s.interpolate(limit_area="inside")
+    return filled.where(~isna | (gap_len <= max_gap), np.nan).to_numpy()
 
 def ctu_features(name, data_dir=DATA_DIR, minutes=30):
     fhr, uc, params, fs = load_record(name, data_dir, trim_second_stage=True)
     n = minutes * fs * 60
     fhr, uc = fhr[-n:], uc[-n:]
-    s = pd.Series(np.where(fhr == 0, np.nan, fhr))
-    dropout = s.isna().mean()
-    x = s.interpolate(limit=10 * fs, limit_area="inside").to_numpy()
+    raw = np.where(fhr == 0, np.nan, fhr)
+    dropout = np.isnan(raw).mean()
+    x = fill_short_gaps(raw, 10 * fs)
     valid = ~np.isnan(x)
     secs = valid.sum() / fs
     if secs == 0:
@@ -111,11 +118,24 @@ def ctu_features(name, data_dir=DATA_DIR, minutes=30):
         "n_decel": n_decel, "n_prolonged": n_prolonged, "n_accel": n_accel,
         "n_contr": n_contr,
         "decel_rate": n_decel / secs, "prolonged_rate": n_prolonged / secs,
-        "accel_rate": n_accel / secs, "contr_rate": n_contr / secs,
+        "accel_rate": n_accel / secs, "contr_rate": n_contr / (len(uc) / fs),
         "hist_mean": v.mean(), "hist_median": np.median(v), "hist_var": v.var(),
         "hist_min": v.min(), "hist_max": v.max(), "hist_width": v.max() - v.min(),
         "hist_mode": pd.Series(v.round()).mode()[0],
     }
+
+def plot_window(name, minutes=30):
+    fhr, uc, params, fs = load_record(name, DATA_DIR, trim_second_stage=True)
+    fhr = np.where(fhr == 0, np.nan, fhr)[-minutes * 60 * fs:]
+    uc = uc[-minutes * 60 * fs:]
+    t = np.arange(len(fhr)) / fs / 60
+    fig, ax = plt.subplots(2, 1, sharex=True, figsize=(12, 5))
+    ax[0].plot(t, fhr, "k", lw=0.6); ax[0].set_ylim(50, 200)
+    ax[0].axhline(np.nanmedian(fhr), color="tab:blue"); ax[0].set_ylabel("FHR [bpm]")
+    ax[1].plot(t, uc, "k", lw=0.6); ax[1].set_ylabel("UC"); ax[1].set_xlabel("minutes")
+    ax[0].set_title(f"Record {name}, pH = {params['pH']}")
+    plt.show()
+
 def plot_contractions(name, prominence=10, minutes=30, smooth_s=30,
                       min_gap_s=60, data_dir=DATA_DIR):
     fhr, uc, params, fs = load_record(name, data_dir, trim_second_stage=True)

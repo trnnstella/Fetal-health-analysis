@@ -150,3 +150,23 @@ def plot_contractions(name, prominence=10, minutes=30, smooth_s=30,
     plt.xlabel("minutes"); plt.ylabel("UC")
     plt.legend(); plt.show()
     return uc_s
+def load_data(root=None):
+    root = Path(root) if root else Path(__file__).parent
+    clin = pd.read_csv(root / "data" / "processed" / "clinical_ctu_chb.csv")
+    ctg = pd.read_csv(root / "data" / "processed" / "ctg.csv")
+
+    clin["acidemia"] = clin["pH"] < 7.15
+    clin["any_prolonged"] = clin["n_prolonged"] > 0
+    clin["low_quality"] = clin["dropout_last30"] > 0.3
+
+    ctg["fetal_health"] = pd.Categorical(ctg["fetal_health"],
+                                         categories=["normal", "suspect", "pathological"],
+                                         ordered=True)
+    ctg["any_light"] = ctg["light_decelerations"] > 0
+    ctg["any_severe"] = ctg["severe_decelerations"] > 0
+    ctg["any_prolonged"] = ctg["prolongued_decelerations"] > 0
+
+    assert clin.shape[0] == 552, f"expected 552 CTU records, got {clin.shape[0]}"
+    assert ctg.shape[0] == 2113, f"expected 2113 CTG records (duplicates removed), got {ctg.shape[0]}"
+    assert "Unnamed: 0" not in clin.columns and "Unnamed: 0" not in ctg.columns
+    return clin, ctg

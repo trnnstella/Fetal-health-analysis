@@ -16,17 +16,6 @@ Fetal Health Classification (Kaggle)	2126 (2113 after removing duplicates)
 
 The datasets define their markers differently, so they are analysed separately and compared only descriptively.
 
-Project structure
-.
-├── Exploration_cleaning.ipynb   # loading, feature extraction, cleaning
-├── Eda.ipynb                    # exploratory analysis
-├── Hypothesis_testing.ipynb     # tests for the three hypotheses
-├── ctu_utils.py                 # CTU-UHB readers, features, plots, data loading
-└── data/
-    ├── raw/
-    │   ├── ctu-uhb-ctgdb-1.0.0/          # .hea and .dat files
-    │   └── fetal_cardio/fetal_health.csv
-    └── processed/                        # created CSV files
 How to run
 Install the dependencies:
 bash
@@ -74,6 +63,4 @@ pH is measured at birth, while the CTU-UHB features exclude the second stage of 
 Artefact handling is limited to zeros and short gaps.
 Feature detection rules are simplified and not clinically validated.
 Several subgroups are very small.
-CTU-UHB data on PhysioNet, https://doi.org/10.13026/C22013 (Open Data Commons Attribution License v1.0).
-Ayres-de-Campos D, Bernardes J, Garrido A, Marques-de-Sá J, Pereira-Leite L. SisPorto 2.0: a program for automated analysis of cardiotocograms. Journal of Maternal-Fetal Medicine. 2000;9(5):311-318.
-Goldberger AL, et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation. 2000;101(23):e215-e220.
+
